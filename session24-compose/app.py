@@ -27,8 +27,9 @@ def db_check():
         cur.close()
         conn.close()
         return f"Connected to Postgres: {version[0]}"
-    except Exception as e:
-        return f"DB connection failed: {str(e)}", 500
+    except Exception:
+        app.logger.exception("db-check failed")
+        return "DB connection failed", 500
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
