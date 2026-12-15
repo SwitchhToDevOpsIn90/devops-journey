@@ -208,10 +208,26 @@ jobs:
           docker load -i /tmp/image.tar
           docker tag "$IMAGE" "$ECR_REPO:$GITHUB_SHA"
           aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR_REPO%%/*}"
-          docker push "$ECR_REPO:$GITHUB_SHA"
-          DIGEST_REF=$(docker inspect --format '{{index .RepoDigests 0}}' "$ECR_REPO:$GITHUB_SHA")
-          echo "Pushed: $DIGEST_REF"
+          REPO_NAME="${ECR_REPO#*/}"
+          if OUT=$(aws ecr describe-images --repository-name "$REPO_NAME" --image-ids imageTag="$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text 2>&1); then
+            DIGEST_REF="$ECR_REPO@$OUT"
+            echo "Tag $GITHUB_SHA already exists, skipping push: $DIGEST_REF"
+            echo "PUSHED=false" >> "$GITHUB_ENV"
+          elif echo "$OUT" | grep -q ImageNotFoundException; then
+            docker push "$ECR_REPO:$GITHUB_SHA"
+            DIGEST_REF=$(docker inspect --format '{{index .RepoDigests 0}}' "$ECR_REPO:$GITHUB_SHA")
+            echo "Pushed: $DIGEST_REF"
+            echo "PUSHED=true" >> "$GITHUB_ENV"
+          else
+            echo "$OUT"
+            exit 1
+          fi
           echo "DIGEST_REF=$DIGEST_REF" >> "$GITHUB_ENV"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: ${{ env.PUSHED == 'true' }}
+      - name: Sign the pushed digest (keyless, GitHub OIDC identity)
+        if: ${{ env.PUSHED == 'true' }}
+        run: cosign sign --yes "$DIGEST_REF"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: ./.github/actions/deploy-eks
