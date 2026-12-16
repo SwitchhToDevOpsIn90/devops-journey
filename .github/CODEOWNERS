@@ -1,0 +1,4 @@
+# Changes to CI/CD, the shipped image and the deploy manifests need the owner's review.
+/.github/                       @SwitchhToDevOpsIn90
+/session22-dockerfile/          @SwitchhToDevOpsIn90
+/session44-github-actions-cd/   @SwitchhToDevOpsIn90
