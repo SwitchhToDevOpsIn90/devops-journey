@@ -43,7 +43,6 @@ jcli build prod-image-scan -p IMAGE_TAG=<tag> -s -v
 
 ## Not tested yet
 
-- The `production` tag step in the deploy action (merged after the cluster was removed)
-- The `production` tag step was removed in Session 46: ECR tag immutability is on (IMMUTABLE), so a tag can never be moved. The deploy records the image digest only, and nothing reads a mutable tag.
+- The scan default tag `production` in `Jenkinsfile.scan`: the tag step was removed in Session 46 because ECR tag immutability is on (IMMUTABLE), so nothing creates that tag now. Scan by digest or pass `IMAGE_TAG` until the default is fixed in Session 48.
 - The automatic undo on a failed rollout (no rollout failed)
 - `gitlab-ci.example.yml` (no GitLab project)
