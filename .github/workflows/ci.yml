@@ -165,9 +165,27 @@ jobs:
           sarif_file: trivy-config.sarif
           category: trivy-config
 
+  audit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: session47-boto3/requirements.txt
+      - name: Install (locked, hash-checked)
+        working-directory: session47-boto3
+        run: pip install --require-hashes -r requirements.txt
+      - name: Test
+        working-directory: session47-boto3
+        run: python -m pytest -q
+
   ci-ok:
     if: always()
-    needs: [lint, test, build, smoke, scan, secrets, config-scan]
+    needs: [lint, test, build, smoke, scan, secrets, config-scan, audit-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
