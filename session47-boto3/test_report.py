@@ -20,3 +20,11 @@ def test_unpriced_items_say_so_and_errors_are_shown():
     assert "disk still bills" in text
     assert "ERROR AccessDenied" in text
     assert count == 1
+
+
+def test_regions_scanned_are_printed():
+    data = [{"check": "snapshots", "region": "r1", "items": []},
+            {"check": "s3_buckets", "region": "global", "items": []}]
+    text, count = report.render(data)
+    assert "scanned: global, r1" in text
+    assert count == 0

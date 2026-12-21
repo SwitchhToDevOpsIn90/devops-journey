@@ -30,6 +30,7 @@ def render(report):
             name = item.get("id") or item.get("name") or item.get("ip")
             est = NOTE.get(r["check"]) or f"~${cost:.2f}/mo"
             lines.append(f"{r['region']:<12} {r['check']:<20} {name:<24} {est}")
+    lines.append("scanned: " + ", ".join(sorted({r["region"] for r in report})))
     lines.append(f"{count} findings, ~${total:.2f}/month from priced items only")
     return "\n".join(lines), count
 
