@@ -139,6 +139,30 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  secrets-selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Gitleaks passes a clean folder and fails a planted secret
+        run: |
+          IMG=ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # v8.30.1
+          mkdir clean planted
+          echo "nothing to see here" > clean/note.txt
+          RAND=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-36)
+          echo "token = ghp_${RAND}" > planted/config.txt
+          if docker run --rm -v "$PWD/clean:/scan:ro" "$IMG" dir /scan --no-banner --redact > /dev/null 2>&1; then
+            echo "clean folder: no findings (good)"
+          else
+            echo "gitleaks flagged a clean folder"; exit 1
+          fi
+          if docker run --rm -v "$PWD/planted:/scan:ro" "$IMG" dir /scan --no-banner --redact > /dev/null 2>&1; then
+            echo "gitleaks MISSED the planted secret"; exit 1
+          else
+            echo "planted secret: detected (good)"
+          fi
+
   config-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -185,7 +209,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [lint, test, build, smoke, scan, secrets, config-scan, audit-tests]
+    needs: [lint, test, build, smoke, scan, secrets, config-scan, audit-tests, secrets-selftest]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
