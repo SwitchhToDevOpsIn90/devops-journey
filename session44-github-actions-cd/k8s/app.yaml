@@ -28,7 +28,7 @@ spec:
           ports:
             - containerPort: 5000
           readinessProbe:
-            httpGet: { path: /, port: 5000 }
+            httpGet: { path: /does-not-exist, port: 5000 }
             initialDelaySeconds: 2
             periodSeconds: 5
           resources:
