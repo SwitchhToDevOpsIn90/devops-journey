@@ -2,7 +2,7 @@
 
 Deploys go by image digest, and ECR tag immutability is on, so every image we ever pushed is still there unchanged. A rollback is therefore "deploy an older digest" or "revert the commit and let the pipeline ship the result".
 
-Status: written in Session 48, **not yet exercised**. The EKS cluster is removed and `DEPLOY_ENABLED` is not `true`, so both deploy jobs skip today. Exercise it at the next live deploy.
+Status: written in Session 48 and **exercised live in Session 49**. Path 1 (redeploy an older digest with `deploy.yml`) moved the cluster from v4 back to v3 with no rebuild. Path 2 (`git revert` through a PR) undid a deliberately bad change. The EKS cluster is removed again and `DEPLOY_ENABLED` is `false`, so both deploy jobs skip until the next live session.
 
 ## Preconditions
 - The cluster exists and the repository variable `DEPLOY_ENABLED` is `true`.
@@ -22,5 +22,6 @@ Status: written in Session 48, **not yet exercised**. The EKS cluster is removed
 
 ## Notes
 - Path 1 is faster. Path 2 leaves the repository matching production. After Path 1, still revert the commit so the next merge does not redeploy the bad code.
-- A failed rollout is meant to undo itself automatically. That step has never fired (no rollout has failed), so treat it as untested.
+- A failed rollout undoes itself automatically. Proven in Session 49: a bad readiness probe left the new pod at 0/1, the old pods kept serving, the step restored the previous revision after about 3 minutes and the run was marked failed.
+- The target must pass today's scan. `deploy.yml` re-scans before it applies, so a months-old image with new fixable HIGH CVEs is refused even for a rollback. Keep at least two recent known-good images.
 - Never move a tag to roll back. Tags are immutable by design.
