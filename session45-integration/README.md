@@ -28,7 +28,7 @@ The shared deploy action is `.github/actions/deploy-eks`; the second entry point
 - Start one GitHub workflow, with a fine-grained token that cannot write code
 - Read one ECR repository, as a separate read-only role (scanner)
 
-Jenkins uses temporary credentials created for the session. They are removed at the end of the session, so the weekly scan is disabled until a keyless identity exists.
+Jenkins holds no AWS access key. Its builder agent has a short-lived client certificate and the pinned `aws_signing_helper`; IAM Roles Anywhere exchanges the certificate for 15-minute role credentials. The two roles trust only certificates from our private CA whose subject is `jenkins-builder` (setup in `session49-keyless/`). The private keys live outside the repository. The one stored secret left is the GitHub token used for the hand-off (7 days).
 
 ## Run it
 
