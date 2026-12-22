@@ -37,7 +37,7 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 - Proof in Jenkins: build 7 of dockerapp-handoff ran on commit c72a163 and finished SUCCESS with "acting as assumed-role/jenkins-ecr-push" and the image in ECR at sha256:62a86b28.
 - Hand-off, honestly: the last stage that calls GitHub was skipped because the 7-day GitHub token had expired. The same step was done by hand with gh workflow run deploy.yml and the Jenkins digest. The cluster then ran exactly that digest.
 - Honest limits: the certificate private key is still a secret (any job on that agent can read it), the GitHub dispatch token is the one stored secret left, and it needs replacing or removing. Keyless removes long-lived AWS keys, not every secret.
-- The older Session 41 job (dockerapp-image) had a dead branch setting; it now points at main but its old Jenkinsfile no longer works with hash-locked requirements and pushes to an old repository name. It is superseded by dockerapp-handoff and left as is on purpose.
+- The older Session 41 job (dockerapp-image) had a dead branch setting; fixed to main, but its old Jenkinsfile fails on hash-locked requirements and pushes to an old repository name. It was superseded by dockerapp-handoff and then deleted.
 
 ## Teardown and checks
 - DEPLOY_ENABLED set to false (confirmed), termination protection turned off on the three eksctl stacks, cluster deleted with eksctl, all cluster resources reported deleted.
@@ -57,7 +57,7 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 ## Open follow-ups
 - Cost check in Cost Explorer around 25 December (Daily, Credit excluded, group by Usage type). Expect 22 December to show EKS control plane, NAT gateway and EC2 lines, roughly USD 1.50 gross, covered by credits. That is not a leak. What matters: no new EKS, NAT gateway or EBS lines from 23 December.
 - The rollout history (kubectl rollout history) with each revision's change-cause was never viewed on the live cluster. The deploy step sets the annotation, but it is recorded as not seen.
-- Disable the legacy Jenkins job dockerapp-image so the dashboard does not show a red job that is not a real failure.
+- The legacy Jenkins job dockerapp-image (superseded, always red) was deleted in the Jenkins UI on 22 December. The first attempt hit a 403 "No valid crumb" because the page was stale; reloading the page fixed it.
 - Delete the leftover password-hash backup inside the Jenkins container (/var/jenkins_home/devopsadmin-config.bak) from the Jenkins password reset. (Done 22 December.)
 - Replace or remove the GitHub dispatch token in Jenkins, and remove the stale credentials aws-jenkins-handoff, gh-actions-dispatch and aws-ecr-push.
 - Account closure checklist additions: delete the Roles Anywhere trust anchor jenkins-ca, profiles jenkins-push and jenkins-read, and roles jenkins-ecr-push and jenkins-ecr-read. The leaf certificate expires about 21 January 2027; keep the CA key outside git and delete it at closure.
