@@ -28,3 +28,18 @@ def test_regions_scanned_are_printed():
     text, count = report.render(data)
     assert "scanned: global, r1" in text
     assert count == 0
+
+
+def test_an_error_alone_is_not_clean():
+    data = [{"check": "snapshots", "region": "r", "error": "AccessDenied"}]
+    text, count = report.render(data)
+    assert count == 0
+    assert "1 error(s): report is incomplete" in text
+    assert report.exit_code(data) == 1
+
+
+def test_exit_code_is_zero_only_when_nothing_found_and_no_errors():
+    clean = [{"check": "snapshots", "region": "r", "items": []}]
+    found = [{"check": "snapshots", "region": "r", "items": [{"id": "s", "gb": 1}]}]
+    assert report.exit_code(clean) == 0
+    assert report.exit_code(found) == 1

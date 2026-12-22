@@ -31,11 +31,20 @@ def render(report):
             est = NOTE.get(r["check"]) or f"~${cost:.2f}/mo"
             lines.append(f"{r['region']:<12} {r['check']:<20} {name:<24} {est}")
     lines.append("scanned: " + ", ".join(sorted({r["region"] for r in report})))
+    errors = sum(1 for r in report if "error" in r)
+    if errors:
+        lines.append(f"{errors} error(s): report is incomplete")
     lines.append(f"{count} findings, ~${total:.2f}/month from priced items only")
     return "\n".join(lines), count
 
 
+def exit_code(report):
+    """1 if anything was found or any check errored; an error is never 'clean'."""
+    return 1 if any("error" in r or r["items"] for r in report) else 0
+
+
 if __name__ == "__main__":
-    text, count = render(json.load(sys.stdin))
+    data = json.load(sys.stdin)
+    text, count = render(data)
     print(text)
-    sys.exit(1 if count else 0)
+    sys.exit(exit_code(data))
