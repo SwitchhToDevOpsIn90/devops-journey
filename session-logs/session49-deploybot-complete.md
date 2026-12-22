@@ -19,7 +19,7 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 - Two good images were needed. PR 80 changed the app greeting from v3 to v4, which gave a second image.
 - deploy.yml was dispatched with the older v3 digest (run 51057362615). The cluster went from v4 (sha256:70b3fa6b) back to v3 (sha256:2e3fb0e4) with no rebuild, and the running image was checked on the cluster afterwards.
 - First attempt, instead: a rollback to the November image was refused. deploy.yml scans again before it applies anything, and that old image now had 17 HIGH fixable CVEs (busybox, libcrypto3, libssl3, sqlite-libs in the Alpine base). The gate worked as designed. Lesson: a rollback target must be recent enough to pass today's scan.
-- The identical code produced the identical digest (70b3fa6b) on a rebuild: builds are reproducible.
+- Rebuilding the same source gave the same digest (70b3fa6b) again. That is consistent with a reproducible build but does not prove it: layers may have come from cache, and a no-cache rebuild was not run.
 
 ## Automatic undo of a failed rollout, exercised
 - PR 81 shipped a deliberately bad readiness probe (path /does-not-exist). The new pod stayed 0/1 and was removed after 3 minutes 3 seconds. The two old pods stayed 1/1 Running the whole time, so users saw no outage.
@@ -55,7 +55,11 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 - Credentials that are short-lived and issued on demand beat credentials that are rotated by hand.
 
 ## Open follow-ups
-- Cost check in Cost Explorer around 25 December (Daily, Credit excluded, group by Usage type).
+- Cost check in Cost Explorer around 25 December (Daily, Credit excluded, group by Usage type). Expect 22 December to show EKS control plane, NAT gateway and EC2 lines, roughly USD 1.50 gross, covered by credits. That is not a leak. What matters: no new EKS, NAT gateway or EBS lines from 23 December.
+- Run cosign verify against the signed image digest while the images still exist (before 10 January). It needs no cluster. Until then the signature is recorded as present, not verified.
+- The rollout history (kubectl rollout history) with each revision's change-cause was never viewed on the live cluster. The deploy step sets the annotation, but it is recorded as not seen.
+- Disable the legacy Jenkins job dockerapp-image so the dashboard does not show a red job that is not a real failure.
+- Delete the leftover password-hash backup inside the Jenkins container (/var/jenkins_home/devopsadmin-config.bak) from the Jenkins password reset.
 - Replace or remove the GitHub dispatch token in Jenkins, and remove the stale credentials aws-jenkins-handoff, gh-actions-dispatch and aws-ecr-push.
 - Account closure checklist additions: delete the Roles Anywhere trust anchor jenkins-ca, profiles jenkins-push and jenkins-read, and roles jenkins-ecr-push and jenkins-ecr-read. The leaf certificate expires about 21 January 2027; keep the CA key outside git and delete it at closure.
 - Small flags: a stale EKS_CLUSTER variable and an old cluster name inside the deploy role policy; optional SECURITY.md; the audit tool could scan all regions and classic load balancers; the pinned gitleaks digest gets no automatic updates.
