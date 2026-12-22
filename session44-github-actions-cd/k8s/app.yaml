@@ -18,6 +18,7 @@ spec:
     metadata:
       labels: { app: dockerapp }
     spec:
+      terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

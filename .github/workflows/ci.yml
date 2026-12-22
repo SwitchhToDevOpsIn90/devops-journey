@@ -97,6 +97,12 @@ jobs:
           curl -sf localhost:5000/ | tee /tmp/out.txt
           grep -q "Flask running" /tmp/out.txt
           test "$(docker exec smoke whoami)" = "appuser"
+      - name: Graceful shutdown (docker stop must exit 0)
+        run: |
+          docker stop smoke
+          code="$(docker inspect -f '{{.State.ExitCode}}' smoke)"
+          echo "exit code after docker stop: ${code}"
+          test "${code}" = "0"
 
   scan:
     needs: build
