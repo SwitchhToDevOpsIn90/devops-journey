@@ -16,7 +16,7 @@ The image is built by one system and deployed by another. Only the digest crosse
 | File | Purpose |
 |---|---|
 | `Jenkinsfile` | Build, test, scan and push. With `HAND_OFF=true` it asks GitHub Actions to deploy the pushed digest. |
-| `Jenkinsfile.scan` | Weekly scan of what production runs: resolves the ECR tag `production` to a digest, pulls it, scans it with Trivy. Parameter `IMAGE_TAG` for a one-off check. |
+| `Jenkinsfile.scan` | Weekly scan of what production runs: resolves the newest pushed ECR image (or the tag in `IMAGE_TAG`) to a digest, pulls it, scans it with Trivy. Parameter `IMAGE_TAG` for a one-off check. |
 | `iam/jenkins-read-role-trust.json`, `iam/jenkins-read-role-permissions.json` | Read-only role for the scanner. Fill in the account ID when rendering (`envsubst '${AWS_ACCOUNT_ID}'`). |
 | `gitlab-ci.example.yml` | The same pipeline for GitLab CI, for comparison. It has never run on GitLab. |
 
@@ -37,12 +37,11 @@ Jenkins uses temporary credentials created for the session. They are removed at 
 jcli build dockerapp-handoff -s -v
 # Build, push, and ask GitHub Actions to deploy the digest (a human still approves in GitHub)
 jcli build dockerapp-handoff -p HAND_OFF=true -s -v
-# Scan an image by tag (use the default, production, after a deploy has run the new action)
+# Scan a specific image tag (the default scans the newest pushed image)
 jcli build prod-image-scan -p IMAGE_TAG=<tag> -s -v
 ```
 
 ## Not tested yet
 
-- The scan default tag `production` in `Jenkinsfile.scan`: the tag step was removed in Session 46 because ECR tag immutability is on (IMMUTABLE), so nothing creates that tag now. Scan by digest or pass `IMAGE_TAG` until the default is fixed in Session 48.
 - The automatic undo on a failed rollout (no rollout failed)
 - `gitlab-ci.example.yml` (no GitLab project)

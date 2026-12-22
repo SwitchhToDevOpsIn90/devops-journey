@@ -9,17 +9,18 @@ Close the gaps in the build, test and package pipeline: a production server that
 - Measured first. The Flask dev server running as PID 1 does not handle SIGTERM: docker stop took 3.3 seconds and the container exited with code 137, which means it was killed, not stopped.
 - Replaced it with gunicorn 27.0.1, hash-locked into the requirements file the same way as before (uv pip compile, Python 3.13, hashes).
 - Flags that matter: --graceful-timeout 30 lets in-flight requests finish on SIGTERM; --worker-tmp-dir /dev/shm keeps workers happy under a read-only root filesystem; --access-logfile - sends access logs to the container log.
-- Measured again with the image running under docker run --read-only: docker stop took 0.5 seconds and the exit code was 0, a clean shutdown. The CI smoke test also runs the gunicorn image.
+- Measured again with the image running under docker run --read-only: docker stop took 0.5 seconds and the exit code was 0, a clean shutdown. The CI smoke job now also stops the container and fails unless the exit code is 0 (PR 75). Proven both ways: on a throwaway branch that reverted gunicorn it failed with exit 137 after about 10 seconds, and on the real branch it passed. The throwaway PR was closed unmerged.
 
 ## A scanner that finds what ships
 - The weekly Jenkins scan resolved the ECR tag production. That tag no longer exists, because ECR tag immutability forbids moving a tag, so the default scan could never find an image.
 - New default: leave IMAGE_TAG empty and the scan resolves the most recently pushed image with sort_by(imageDetails,&imagePushedAt)[-1]. A tag still works for a one-off check.
-- The ECR query was tested against the real repository before merging, and the shell block was syntax-checked with bash -n.
+- The ECR query was run against the real repository and the shell block was syntax-checked with bash -n. It was re-run on 22 December and the output was seen: newest image tag jenkins-e57efec, pushed 2026-11-23.
 
 ## A gate that has proven it can fail
 - A scanner that has never failed is a guess. The new secrets-selftest job runs gitleaks twice from a container image pinned by digest (v8.30.1): it must pass a clean folder and fail a folder holding a planted token.
 - The planted token is generated at runtime from random data, so the repository never contains anything that looks like a secret.
 - The job sits inside the ci-ok gate, so a skipped or failed self-test blocks every merge.
+- Known limits: the self-test proves the pinned container image catches a planted token, not the gitleaks action that the secrets job runs. Dependabot does not watch that digest, so it gets no update PRs and must be reviewed by hand.
 
 ## Rollback, written down
 - Two paths. Fast: dispatch deploy.yml with an older image digest (no rebuild). Audit trail: git revert the bad commit through a PR and let the pipeline ship it.
@@ -42,6 +43,7 @@ Close the gaps in the build, test and package pipeline: a production server that
 - Fix the dead branch in the Session 41 Jenkins job (a setting inside the Jenkins job, not a repo file). Planned for Session 49, with live Jenkins.
 - Give Jenkins a permanent identity without stored access keys. Planned for Session 49.
 - Exercise the rollback runbook, the cosign signing step and the automatic undo at the first live deploy in Session 49.
+- terminationGracePeriodSeconds: 45 is set in session44-github-actions-cd/k8s/app.yaml (PR 75), so a full 30 second graceful shutdown is not cut off. It is set, not exercised, until a live rollout in Session 49.
 - Move the app to Python 3.14 if we choose to, now that the matrix is green.
 
 ## Command log
@@ -71,4 +73,8 @@ actionlint .github/workflows/ci.yml && echo LINT_OK
 gh pr merge --squash --delete-branch   # PR 72, main at d25ab9d
 # 6. Rollback runbook and test matrix
 gh pr merge --squash --delete-branch   # PR 73, main at caaa0ba
+# 7. Shutdown test in CI, grace period
+gh pr create --draft --fill   # throwaway branch reverting gunicorn: smoke failed, exit code after docker stop: 137, PR 77 closed
+gh pr merge --squash --delete-branch   # PR 75: smoke green with gunicorn
+aws ecr describe-images --repository-name flask-docker-app --query 'sort_by(imageDetails,&imagePushedAt)[-1].[imageTags,imageDigest,imagePushedAt]' --output json --no-cli-pager   # jenkins-e57efec
 ```
