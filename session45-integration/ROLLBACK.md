@@ -9,7 +9,7 @@ Status: written in Session 48 and **exercised live in Session 49**. Path 1 (rede
 - A reviewer approves the `production` environment (same gate as a normal deploy).
 
 ## Path 1: fast, no rebuild (redeploy a known-good digest)
-1. Find the last good digest. The deployment's rollout history records who built each revision in its change-cause, or list recent images:
+1. Find the last good digest. The deploy step sets a change-cause on each revision (visible in `kubectl rollout history`; not yet seen on a live cluster), or list recent images:
    `aws ecr describe-images --repository-name flask-docker-app --query 'sort_by(imageDetails,&imagePushedAt)[-5:].[imageTags[0],imageDigest,imagePushedAt]' --no-cli-pager`
 2. Start the deploy workflow with that digest:
    `gh workflow run deploy.yml -f image_digest=sha256:<digest> -f source=rollback-<reason>`
