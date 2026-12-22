@@ -14,8 +14,8 @@ pipeline {
     }
 
     parameters {
-        string(name: 'IMAGE_TAG', defaultValue: 'production',
-            description: 'ECR tag to resolve to a digest and scan. Use another tag only for a one-off check.')
+        string(name: 'IMAGE_TAG', defaultValue: '',
+            description: 'Leave empty to scan the most recently pushed image. Set a tag only for a one-off check.')
     }
 
     environment {
@@ -45,10 +45,15 @@ pipeline {
                         export AWS_ACCESS_KEY_ID=$1 AWS_SECRET_ACCESS_KEY=$2 AWS_SESSION_TOKEN=$3
                         echo "acting as: $(aws sts get-caller-identity --query Arn --output text | sed 's/::[0-9]*:/::<ACCOUNT_ID>:/')"
 
-                        DIGEST=$(aws ecr describe-images --repository-name ${ECR_REPO_NAME} --image-ids imageTag=${IMAGE_TAG} \
-                                   --query 'imageDetails[0].imageDigest' --output text)
+                        if [ -n "${IMAGE_TAG}" ]; then
+                          DIGEST=$(aws ecr describe-images --repository-name ${ECR_REPO_NAME} --image-ids imageTag=${IMAGE_TAG} \
+                                     --query 'imageDetails[0].imageDigest' --output text)
+                        else
+                          DIGEST=$(aws ecr describe-images --repository-name ${ECR_REPO_NAME} \
+                                     --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageDigest' --output text)
+                        fi
                         echo "${DIGEST}" > digest.txt
-                        echo "tag ${IMAGE_TAG} -> ${DIGEST}"
+                        echo "tag ${IMAGE_TAG:-newest push} -> ${DIGEST}"
 
                         REGISTRY=${ACCOUNT}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com
                         aws ecr get-login-password | docker login --username AWS --password-stdin ${REGISTRY} >/dev/null
