@@ -36,6 +36,7 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 - Proof on the agent: the identity was assumed-role/jenkins-ecr-push, an ECR token was issued, and a call to iam:ListRoles was denied.
 - Proof in Jenkins: build 7 of dockerapp-handoff ran on commit c72a163 and finished SUCCESS with "acting as assumed-role/jenkins-ecr-push" and the image in ECR at sha256:62a86b28.
 - Hand-off, honestly: the last stage that calls GitHub was skipped because the 7-day GitHub token had expired. The same step was done by hand with gh workflow run deploy.yml and the Jenkins digest. The cluster then ran exactly that digest.
+- Signing gap: only the CI deploy job signs images (cosign sign in ci.yml). deploy.yml has no signing step, so the Jenkins-built digest sha256:62a86b28 that was deployed through it carries no signature, and cosign verify on it is expected to fail. Fix options for a later session: add a signing step to deploy.yml (identity deploy.yml on main), or only deploy signed digests.
 - Honest limits: the certificate private key is still a secret (any job on that agent can read it), the GitHub dispatch token is the one stored secret left, and it needs replacing or removing. Keyless removes long-lived AWS keys, not every secret.
 - The older Session 41 job (dockerapp-image) had a dead branch setting; fixed to main, but its old Jenkinsfile fails on hash-locked requirements and pushes to an old repository name. It was superseded by dockerapp-handoff and then deleted.
 
