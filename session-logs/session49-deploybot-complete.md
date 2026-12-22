@@ -13,7 +13,7 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 - A merge to main runs the full CI (lint, tests on Python 3.12, 3.13 and 3.14, build, smoke, image scan, secrets, config scan, audit tests, secrets self-test), then the ci-ok gate, then deploy.
 - Deploy is switched on by one repository variable (DEPLOY_ENABLED), waits for a reviewer on the production environment, signs in to AWS with OIDC (no stored keys), pushes the image by digest, signs it with cosign (keyless), and applies manifests pinned to that digest. The rollout waits up to 180 seconds, then a smoke test and a guardrail check run.
 - The approval was given from the terminal with gh api, not in the browser.
-- Signature check, honestly: ECR holds an untagged sigstore bundle artifact pushed 7 seconds after the image. That proves a signature was produced and stored. It was not verified with cosign verify, so the notes say "present", not "verified".
+- Signature check: ECR holds an untagged sigstore bundle artifact pushed 7 seconds after the image. Later the same day cosign verify (cosign 3.1.7) was run against the image sha256:2e3fb0e4 and passed: the claims, the transparency-log entry (offline) and the certificate chain were checked, with the identity pinned to ci.yml on refs/heads/main and the issuer set to GitHub Actions. Only that one image was verified, not every image.
 
 ## Rollback by digest, exercised
 - Two good images were needed. PR 80 changed the app greeting from v3 to v4, which gave a second image.
@@ -56,10 +56,9 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 
 ## Open follow-ups
 - Cost check in Cost Explorer around 25 December (Daily, Credit excluded, group by Usage type). Expect 22 December to show EKS control plane, NAT gateway and EC2 lines, roughly USD 1.50 gross, covered by credits. That is not a leak. What matters: no new EKS, NAT gateway or EBS lines from 23 December.
-- Run cosign verify against the signed image digest while the images still exist (before 10 January). It needs no cluster. Until then the signature is recorded as present, not verified.
 - The rollout history (kubectl rollout history) with each revision's change-cause was never viewed on the live cluster. The deploy step sets the annotation, but it is recorded as not seen.
 - Disable the legacy Jenkins job dockerapp-image so the dashboard does not show a red job that is not a real failure.
-- Delete the leftover password-hash backup inside the Jenkins container (/var/jenkins_home/devopsadmin-config.bak) from the Jenkins password reset.
+- Delete the leftover password-hash backup inside the Jenkins container (/var/jenkins_home/devopsadmin-config.bak) from the Jenkins password reset. (Done 22 December.)
 - Replace or remove the GitHub dispatch token in Jenkins, and remove the stale credentials aws-jenkins-handoff, gh-actions-dispatch and aws-ecr-push.
 - Account closure checklist additions: delete the Roles Anywhere trust anchor jenkins-ca, profiles jenkins-push and jenkins-read, and roles jenkins-ecr-push and jenkins-ecr-read. The leaf certificate expires about 21 January 2027; keep the CA key outside git and delete it at closure.
 - Small flags: a stale EKS_CLUSTER variable and an old cluster name inside the deploy role policy; optional SECURITY.md; the audit tool could scan all regions and classic load balancers; the pinned gitleaks digest gets no automatic updates.
@@ -86,6 +85,8 @@ gh api repos/SwitchhToDevOpsIn90/devops-journey/actions/runs/<run>/pending_deplo
 gh api -X POST repos/SwitchhToDevOpsIn90/devops-journey/actions/runs/<run>/pending_deployments -F 'environment_ids[]=27497038778' -f state=approved -f comment='approved from terminal'
 # 5. Signature present in ECR
 aws ecr describe-images --repository-name flask-docker-app --query 'sort_by(imageDetails,&imagePushedAt)[-3:].[imageTags[0],imageDigest,artifactMediaType]' --no-cli-pager
+# 5b. Verify the signature (cosign 3.1.7, identity pinned to ci.yml on main)
+cosign verify --certificate-identity-regexp '^https://github.com/SwitchhToDevOpsIn90/devops-journey/\.github/workflows/ci\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com $R/flask-docker-app@sha256:2e3fb0e4...   # passed
 # 6. Rollback by digest (PR 80 gave a second good image)
 gh pr merge 80 --squash --delete-branch
 gh workflow run deploy.yml -f image_digest=sha256:2e3fb0e4... -f source=rollback-drill
