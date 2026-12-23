@@ -37,7 +37,7 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 - Proof in Jenkins: build 7 of dockerapp-handoff ran on commit c72a163 and finished SUCCESS with "acting as assumed-role/jenkins-ecr-push" and the image in ECR at sha256:62a86b28.
 - Hand-off, honestly: the last stage that calls GitHub was skipped because the 7-day GitHub token had expired. The same step was done by hand with gh workflow run deploy.yml and the Jenkins digest. The cluster then ran exactly that digest.
 - Signing gap: only the CI deploy job signs images (cosign sign in ci.yml). deploy.yml has no signing step, so the Jenkins-built digest sha256:62a86b28 that was deployed through it carries no signature, and cosign verify on it is expected to fail. Fix options for a later session: add a signing step to deploy.yml (identity deploy.yml on main), or only deploy signed digests.
-- Honest limits: the certificate private key is still a secret (any job on that agent can read it), the GitHub dispatch token is the one stored secret left, and it needs replacing or removing. Keyless removes long-lived AWS keys, not every secret.
+- Honest limits: the certificate private key is still a secret (any job on that agent can read it), the GitHub dispatch token was the one stored secret left (checked 23 December: that credential is no longer in Jenkins). Keyless removes long-lived AWS keys, not every secret.
 - The older Session 41 job (dockerapp-image) had a dead branch setting; fixed to main, but its old Jenkinsfile fails on hash-locked requirements and pushes to an old repository name. It was superseded by dockerapp-handoff and then deleted.
 
 ## Teardown and checks
@@ -60,7 +60,7 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 - The rollout history (kubectl rollout history) with each revision's change-cause was never viewed on the live cluster. The deploy step sets the annotation, but it is recorded as not seen.
 - The legacy Jenkins job dockerapp-image (superseded, always red) was deleted in the Jenkins UI on 22 December. The first attempt hit a 403 "No valid crumb" because the page was stale; reloading the page fixed it.
 - Delete the leftover password-hash backup inside the Jenkins container (/var/jenkins_home/devopsadmin-config.bak) from the Jenkins password reset. (Done 22 December.)
-- Replace or remove the GitHub dispatch token in Jenkins, and remove the stale credentials aws-jenkins-handoff, gh-actions-dispatch and aws-ecr-push.
+- Jenkins credentials checked on 23 December: the global store holds only demo-token (origin unknown, left alone). aws-jenkins-handoff, aws-ecr-push and gh-actions-dispatch are no longer there, so nothing is left to delete. Before the Jenkins hand-off stage is used again (Session 50), a new gh-actions-dispatch credential with a fresh fine-grained GitHub token must be added.
 - Account closure checklist additions: delete the Roles Anywhere trust anchor jenkins-ca, profiles jenkins-push and jenkins-read, and roles jenkins-ecr-push and jenkins-ecr-read. The leaf certificate expires about 21 January 2027; keep the CA key outside git and delete it at closure.
 - Small flags: a stale EKS_CLUSTER variable and an old cluster name inside the deploy role policy; optional SECURITY.md; the audit tool could scan all regions and classic load balancers; the pinned gitleaks digest gets no automatic updates.
 
