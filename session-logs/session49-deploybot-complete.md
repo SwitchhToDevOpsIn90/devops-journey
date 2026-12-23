@@ -6,7 +6,7 @@ A real push, a real cluster, zero-touch deployment, and proof that the safety ne
 Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cluster and prove, with real runs, every claim the earlier sessions only wrote down: deploy by digest, signed images, rollback, automatic undo of a bad rollout, graceful shutdown, and a Jenkins build that reaches AWS without any stored access key. Then tear everything down the same day so the account is clean and costs stay inside credits.
 
 ## The cluster, time-boxed
-- EKS cluster session44-eks in eu-north-1 (Kubernetes 1.34, two t3.small nodes, one NAT gateway). Created at 14:26 and deleted at 21:52 on 22 December, about 7.5 hours, roughly USD 1.50 gross at about 20 cents an hour, covered by credits.
+- EKS cluster session44-eks in eu-north-1 (Kubernetes 1.34, two t3.small nodes, one NAT gateway). Created at 14:26 and deleted at 21:52 on 22 December, about 7.5 hours, measured gross cost USD 5.63 for December in Cost Explorer (credits excluded), almost all on 22 December: EKS 4.35, EC2-Other (NAT, disks) 0.86, EC2 instances 0.30, VPC 0.11. Covered by credits. The EKS line was 0.73 for normal cluster hours plus 3.63 of extended-support surcharge: Kubernetes 1.34 was already past standard support, so the whole cluster life was billed at about USD 0.60 an hour for the control plane instead of 0.10.
 - Admin work used a separate role, eks-admin-session49, trusted only by the CLI user and only until midnight (a DateLessThan condition on the trust policy), reached through its own CLI profile. After teardown the role was deleted and the profile removed.
 
 ## The first live deploy, zero touch
@@ -47,6 +47,7 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 - The time-boxed admin role was deleted in the console (search confirmed 0 matches) and its CLI profile was removed; only default and audit remain.
 
 ## Lessons that stick
+- Check the Kubernetes version's support status before creating a cluster: a version past standard support adds USD 0.50 an hour. Estimate the cost per hour from the bill, not from the price list.
 - Prove the safety net by breaking things on purpose, then fix it with a revert PR.
 - A green gate that has never failed is a guess. A gate that blocks an old image with new CVEs is doing its job, even when it blocks your rollback.
 - Rollback targets must be recent. Keep at least two known-good, recently scanned images.
@@ -56,7 +57,8 @@ Take the pipeline built in Sessions 44 to 48 all the way to a live Kubernetes cl
 - Credentials that are short-lived and issued on demand beat credentials that are rotated by hand.
 
 ## Open follow-ups
-- Cost check in Cost Explorer around 25 December (Daily, Credit excluded, group by Usage type). Expect 22 December to show EKS control plane, NAT gateway and EC2 lines, roughly USD 1.50 gross, covered by credits. That is not a leak. What matters: no new EKS, NAT gateway or EBS lines from 23 December.
+- Cost check done on 23 December (see the cluster section). What is left: look again around 25 December and confirm no new EKS, NAT gateway or EBS lines from 23 December.
+- Before the next cluster (Session 50): list the Kubernetes versions in standard support (aws eks describe-cluster-versions) and create the cluster on one of those, so the control plane costs 0.10 an hour, not 0.60. Without that a cluster costs about USD 0.70 an hour all in; with it about 0.27.
 - The rollout history (kubectl rollout history) with each revision's change-cause was never viewed on the live cluster. The deploy step sets the annotation, but it is recorded as not seen.
 - The legacy Jenkins job dockerapp-image (superseded, always red) was deleted in the Jenkins UI on 22 December. The first attempt hit a 403 "No valid crumb" because the page was stale; reloading the page fixed it.
 - Delete the leftover password-hash backup inside the Jenkins container (/var/jenkins_home/devopsadmin-config.bak) from the Jenkins password reset. (Done 22 December.)
